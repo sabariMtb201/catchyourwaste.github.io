@@ -1,0 +1,90 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Simple Supabase Events Viewer</title>
+<style>
+  body{font-family:system-ui,Segoe UI,Arial;background:#0a0f1a;color:#e6eef6;margin:0;padding:20px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  h1{margin:0;font-size:20px}
+  .card{background:#071228;padding:16px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+  .muted{color:#9aa8bf;font-size:13px}
+  .event{display:flex;justify-content:space-between;padding:10px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);margin-top:8px}
+  .event .left{display:flex;flex-direction:column}
+  .event .title{font-weight:600}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div style="width:48px;height:48px;background:#06b6d4;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#012; font-weight:800">TB</div>
+      <div>
+        <h1>Supabase — Events (simple)</h1>
+        <div class="muted">Polling every 2s • demo only</div>
+      </div>
+    </header>
+
+    <div class="card" id="mainCard">
+      <div id="status" class="muted">Loading...</div>
+      <div id="eventsList"></div>
+    </div>
+  </div>
+
+<script>
+  // ---------- CONFIG (edit these) ----------
+  const SUPABASE_REST = 'https://PLACEHOLDER_SUPABASE_URL/rest/v1/events'; // e.g. https://yourproj.supabase.co/rest/v1/events
+  const ANON_KEY = 'PLACEHOLDER_ANON_KEY'; // anon public key
+  const POLL_MS = 2000;
+  // -----------------------------------------
+
+  async function fetchEvents() {
+    try {
+      // fetch 20 latest events sorted by ts desc
+      const url = SUPABASE_REST + '?select=*&order=ts.desc&limit=20';
+      const resp = await fetch(url, {
+        headers: {
+          'apikey': ANON_KEY,
+          'Authorization': 'Bearer ' + ANON_KEY,
+          'Content-Type': 'application/json'
+        },
+        cache: 'no-store'
+      });
+      if (!resp.ok) {
+        document.getElementById('status').innerText = `HTTP ${resp.status} ${resp.statusText}`;
+        return;
+      }
+      const data = await resp.json();
+      render(data);
+      document.getElementById('status').innerText = 'OK • last refresh ' + new Date().toLocaleTimeString();
+    } catch (err) {
+      console.error(err);
+      document.getElementById('status').innerText = 'Fetch error';
+    }
+  }
+
+  function render(arr) {
+    const container = document.getElementById('eventsList');
+    container.innerHTML = '';
+    if (!arr || arr.length === 0) {
+      container.innerHTML = '<div class="muted" style="margin-top:12px">No events yet</div>';
+      return;
+    }
+    for (const e of arr) {
+      const d = document.createElement('div');
+      d.className = 'event';
+      const ts = e.ts ? new Date(Number(e.ts)).toLocaleString() : (e.created_at || '');
+      const left = `<div class="left"><div class="title">${e.device_id || 'device'}</div><div class="muted">${ts}</div></div>`;
+      const right = `<div style="text-align:right"><div>${(e.tot && e.tot.join(' | ')) || '-'}</div><div class="muted">${(e.d && e.d.join(', ')) || '-'}</div></div>`;
+      d.innerHTML = left + right;
+      container.appendChild(d);
+    }
+  }
+
+  // start polling
+  fetchEvents();
+  setInterval(fetchEvents, POLL_MS);
+</script>
+</body>
+</html>
